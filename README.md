@@ -1,6 +1,6 @@
 # My Library
 
-A personal book tracker web app for iPhone: Library, What's Next?, Stats and Ideas.
+A personal book tracker web app for iPhone: Library, What's Next? and Stats.
 
 ## Put it on GitHub Pages
 
@@ -22,6 +22,6 @@ A personal book tracker web app for iPhone: Library, What's Next?, Stats and Ide
 - Use **Stats → Backup → Save backup** now and then. **Restore backup** loads a backup file, for example on a new phone.
 - Deleting the Home Screen app deletes its saved changes, so save a backup first.
 
-## Not in this version
+## More like this
 
-The "Ask Claude" suggestions and automatic genre finding for brand-new authors need Claude, so they're turned off here. When you add a book by an author already in your library, its genre is still filled in automatically.
+Tap any book, then **More like this**. It opens Claude with a ready-made request for 5 similar books (skipping ones you've read in that genre). You need to be signed in to Claude.
