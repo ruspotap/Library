@@ -1,6 +1,6 @@
 # My Library
 
-A personal book tracker web app for iPhone: Library, What's Next? and Stats.
+A personal book tracker web app for iPhone: Library, What's Next?, Stats and 2027 Goal.
 
 ## Put it on GitHub Pages
 
