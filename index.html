@@ -195,6 +195,11 @@ header{position:sticky;top:0;z-index:11;background:var(--bg)}
 .months{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;align-items:end;height:110px;margin-top:10px}
 .months div{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:11px;color:var(--soft);gap:3px}
 .months i{display:block;width:100%;background:var(--read);min-height:2px}.months i.z{background:var(--line)}.months div.now{color:var(--ink);font-weight:700}
+.qa{display:flex;gap:6px;margin-top:14px}.qa input{flex:1;min-width:0}.qa .btn{flex:none}
+.qar{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.qar img,.qar .ph{width:44px;height:66px;object-fit:cover;background:var(--line);display:block}.qar b{display:block;font-weight:600;line-height:1.25}.qar span{color:var(--soft);font-size:13px}
+.qahd{display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:13px;color:var(--soft)}
+#dPin[hidden]{display:none!important}
 .sp{display:flex;gap:2px;align-items:flex-end}.sp i{width:6px;height:24px;display:block}.sp i.u{opacity:.3}
 [hidden]{display:none!important}
 </style>
@@ -215,15 +220,16 @@ header{position:sticky;top:0;z-index:11;background:var(--bg)}
       <div class="chips seg" id="groupBy"></div>
       <input type="search" id="q" placeholder="Search title or author" aria-label="Search title or author" hidden>
       <button class="btn ghost ico" id="sBtn" aria-label="Search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg></button>
-      <button class="btn ghost ico" id="addBtn" aria-label="Add book" title="Add book"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg></button>
     </div>
     </div>
     <div id="libList"></div>
   </section>
 
   <section id="v-next" hidden>
+    <form class="qa" id="qaForm" role="search"><input type="search" id="qaIn" placeholder="Quick add: title, author or ISBN" aria-label="Quick add a book by title, author or ISBN" enterkeyhint="search" autocomplete="off"><button type="submit" class="btn" id="qaGo">Find</button></form>
+    <div id="qaOut"></div>
     <div id="readingNow"></div>
-    <h2>Read Next</h2>
+    <h2>Up Next</h2>
     <div class="strip" id="picks"></div>
     <h2 class="hrow">Unread Books<button type="button" class="fbtn" id="nfBtn" aria-label="Show genres and sorting" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3.5h18M4 8h16l-6 7v5.5l-4 2V15z"/></svg></button></h2>
     <div class="dock"><div class="chips gen" id="ngenres"></div>
@@ -245,7 +251,12 @@ header{position:sticky;top:0;z-index:11;background:var(--bg)}
         <h2>Reading History</h2><div id="timeline"></div>
         <h2>Backup</h2><p class="sub">Your changes are saved on this phone. Save a backup now and then so you can restore it on a new phone.</p>
         <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn ghost" id="bkSave">Save backup</button><button type="button" class="btn ghost" id="bkLoad">Restore backup</button><input type="file" id="bkFile" accept=".json,application/json" hidden></div>
-        <p class="meta" id="bkState"></p></div>
+        <p class="meta" id="bkState"></p>
+        <h2>Google Sheet Sync</h2><p class="sub">Paste the web app link and key from your sheet's script. After that, every change updates your Book List sheet.</p>
+        <input type="url" id="shUrl" placeholder="Web app link (https://script.google.com/…)" autocomplete="off" style="margin-bottom:6px">
+        <input type="text" id="shKey" placeholder="Key" autocomplete="off" autocapitalize="off" spellcheck="false" style="margin-bottom:8px">
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn" id="shSave">Save and sync</button><button type="button" class="btn ghost" id="shNow">Sync now</button></div>
+        <p class="meta" id="shState"></p></div>
     </div>
   </section>
 
@@ -285,7 +296,7 @@ header{position:sticky;top:0;z-index:11;background:var(--bg)}
 
 <div id="toast" class="toast" role="status" hidden></div>
 <dialog id="dlg"><form class="dlg" id="dform" method="dialog">
-  <div class="dhead"><div id="dCover"></div><div><h3 id="dTitle"></h3><div class="meta" id="dMeta" style="white-space:pre-line"></div><a class="btn ghost sm" id="dLike" style="display:inline-flex;align-items:center;text-decoration:none;margin-top:8px" href="https://claude.ai/new" target="_blank" rel="noopener">More like this</a></div></div>
+  <div class="dhead"><div id="dCover"></div><div><h3 id="dTitle"></h3><div class="meta" id="dMeta" style="white-space:pre-line"></div><button type="button" class="btn ghost sm" id="dPin" style="margin-top:8px;margin-right:6px">Pin to Up Next</button><a class="btn ghost sm" id="dLike" style="display:inline-flex;align-items:center;text-decoration:none;margin-top:8px" href="https://claude.ai/new" target="_blank" rel="noopener">More like this</a></div></div>
   <div class="seg2" id="dStatus"></div>
   <details id="dEdit"><summary>Edit details</summary>
     <div style="display:flex;flex-direction:column;gap:10px;margin-top:8px">
@@ -333,9 +344,9 @@ const tc=t=>String(t||'').split(' ').map((w,i)=>i>0&&SMALLW.has(w.toLowerCase())
 function books(){
   const out=[],seen=new Set();
   for(const b of DATA.books){const k=key(b.ot,b.oa);seen.add(k);const o=over[k]||{};if(o.removed)continue;
-    out.push({k,title:o.title||b.t||b.ot,author:o.author??(b.a||b.oa),genre:o.genre||b.g,sub:o.sub||b.s,sr:o.sr===null?null:(o.sr||b.sr),status:o.status||(b.r?'read':'unread'),rating:o.rating||0,note:o.note||'',readAt:o.readAt||0});}
+    out.push({k,title:o.title||b.t||b.ot,author:o.author??(b.a||b.oa),genre:o.genre||b.g,sub:o.sub||b.s,sr:o.sr===null?null:(o.sr||b.sr),status:o.status||(b.r?'read':'unread'),rating:o.rating||0,note:o.note||'',readAt:o.readAt||0,pin:o.pin||0,cover:o.cover||''});}
   for(const k in over){const o=over[k];if(seen.has(k)||o.removed||!o.custom)continue;
-    out.push({k,title:o.title,author:o.author||'',genre:o.genre||'Other',sub:o.sub||o.genre||'Other',sr:o.sr||null,status:o.status||'unread',rating:o.rating||0,note:o.note||'',readAt:o.readAt||0,added:o.added||0});}
+    out.push({k,title:o.title,author:o.author||'',genre:o.genre||'Other',sub:o.sub||o.genre||'Other',sr:o.sr||null,status:o.status||'unread',rating:o.rating||0,note:o.note||'',readAt:o.readAt||0,added:o.added||0,pin:o.pin||0,cover:o.cover||''});}
   const tot={};for(const b of out)if(b.sr){const n=b.sr[0];tot[n]=Math.max(tot[n]||0,b.sr[1]||0,out.filter(x=>x.sr&&x.sr[0]===n).length);}
   for(const b of out)if(b.sr)b.sr=[b.sr[0],b.sr[1]||0,tot[b.sr[0]]];
   for(const b of out){b.genre=tc(b.genre);b.sub=tc(b.sub);}
@@ -345,7 +356,7 @@ const count=(arr,f)=>{const m=new Map();for(const x of arr){const k=f(x);m.set(k
 const genresOf=bs=>[...count(bs,b=>b.genre).entries()].sort((a,b)=>b[1]-a[1]).map(x=>x[0]);
 
 function cover(title,author,genre,k,sm){
-  const src=COV[k];
+  const src=COV[k]||over[k]?.cover;
   return `<div class="cv${sm?' sm':''}" style="${gs(genre,'180deg')}">${src?`<img src="${esc(src)}" alt="" loading="lazy">`:''}<span class="ct">${esc(title)}</span><span class="ca">${esc(author)}</span></div>`;
 }
 function row(b){
@@ -423,8 +434,8 @@ function renderNext(bs){
   $('readingNow').innerHTML=cur.length?`<h2>Reading Now</h2>${listOf(cur)}`:'';
   const sc=affinity(bs);
   const un=bs.filter(b=>b.status==='unread');
-  const per={},top=un.slice().sort((a,b)=>sc(b)-sc(a)).filter(b=>(per[b.author]=(per[b.author]||0)+1)<=2).slice(0,8);
-  $('picks').innerHTML=top.map(b=>card(b.title,b.author,b.genre,b.k,sc.why(b),'',b.k)).join('')||'<p class="empty">Nothing left unread.</p>';
+  const up=bs.filter(b=>b.pin&&b.status!=='read').sort((a,b)=>a.pin-b.pin);
+  $('picks').innerHTML=up.map((b,i)=>card(b.title,b.author,b.genre,b.k,`${i+1}${i===0?' · next up':''}`,'',b.k)).join('')||'<p class="empty">Nothing pinned yet. Tap any unread book below and choose “Pin to Up Next”.</p>';
     $('ngroupBy').innerHTML=gbChips(ngroupBy);
   $('ngenres').innerHTML=genreChips(un,ngenre);$('ngenres').classList.toggle('picked',ngenre!=='All');
   $('nextList').innerHTML=grouped(un.filter(b=>ngenre==='All'||b.genre===ngenre),ngroupBy,false,ngroupBy==='genre'?sc:null);
@@ -528,10 +539,11 @@ function renderIdeas(bs){
 function genreAll(){genre='All';}
 async function save(k,patch){
   if(patch.status==='read'&&(over[k]?.status!=='read'))patch.readAt=Date.now();
+  if(patch.status==='read')patch.pin=0;
   over[k]={...(over[k]||{}),...patch,updated:Date.now()};
   render();
   if(col){try{await col.doc(k).set(over[k]);}catch(e){showNote('That change could not be saved. Check your connection and try again.');}}
-  else{try{localStorage.setItem('mylib-over',JSON.stringify(over));}catch(e){}}
+  else{try{localStorage.setItem('mylib-over',JSON.stringify(over));}catch(e){}schedSync();}
 }
 function showNote(t){const n=$('saveNote');n.textContent=t;n.hidden=!t;}
 
@@ -561,17 +573,19 @@ document.querySelector('main').addEventListener('click',e=>{
 function setDS(s){dstatus=s;$('dStatus').innerHTML=['unread','reading','read'].map(x=>`<button type="button" data-ds="${x}" aria-pressed="${x===s}">${LABEL[x]}</button>`).join('');}
 $('dStatus').addEventListener('click',e=>{const b=e.target.closest('[data-ds]');if(b)setDS(b.dataset.ds);});
 function openDlg(k){
+  qaFrom=false;qaCover='';
   const b=k?books().find(x=>x.k===k):null;editing=b?b.k:null;
   $('dCover').innerHTML=b?cover(b.title,b.author,b.genre,b.k):cover('New book','','Other','');
   $('dTitle').textContent=b?b.title:'Add a book';
   $('dMeta').textContent=b?[b.author,b.genre+' · '+b.sub,b.sr?`${b.sr[0]}, book ${b.sr[1]} of ${b.sr[2]}`:''].filter(Boolean).join('\n'):'';
   $('dLike').hidden=!b;if(b)$('dLike').href=likeUrl(b);
+  $('dPin').hidden=!b||b.status==='read';$('dPin').textContent=b?.pin?'Unpin from Up Next':'Pin to Up Next';
   $('fTitle').value=b?b.title:'';$('fAuthor').value=b?b.author:'';$('fGenre').value=b?b.genre:(genre!=='All'?genre:'');$('fSub').value=b?b.sub:'';$('fSeries').value=b?.sr?b.sr[0]:'';$('fNo').value=b?.sr?String(b.sr[1]||''):'';$('srlist').innerHTML=[...new Set(books().filter(x=>x.sr).map(x=>x.sr[0]))].map(x=>`<option value="${esc(x)}">`).join('');
   setDS(b?b.status:'unread');
   $('dEdit').open=!b;$('fHint').textContent='';clsSeq++;$('delBtn').hidden=!b;$('confirmDel').hidden=true;
   $('dlg').showModal();
 }
-$('addBtn').addEventListener('click',()=>openDlg(null));
+
 $('cancelBtn').addEventListener('click',()=>$('dlg').close());
 $('delBtn').addEventListener('click',()=>{$('confirmDel').hidden=false;});
 $('noDel').addEventListener('click',()=>{$('confirmDel').hidden=true;});
@@ -582,6 +596,7 @@ function likeQ(b){
   return q;}
 const likeUrl=b=>'https://claude.ai/new?q='+encodeURIComponent(likeQ(b));
 const MOBILE=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+$('dPin').addEventListener('click',()=>{const b=books().find(x=>x.k===editing);if(!b)return;const on=!b.pin;save(b.k,{pin:on?Date.now():0});$('dPin').textContent=on?'Unpin from Up Next':'Pin to Up Next';toast(on?`Pinned “${b.title}” to Up Next`:`Unpinned “${b.title}”`);});
 $('dLike').addEventListener('click',async e=>{const b=books().find(x=>x.k===editing);if(!b||!MOBILE)return;e.preventDefault();
   const web=likeUrl(b);try{await navigator.clipboard.writeText(likeQ(b));}catch(err){}
   $('dlg').close();toast('Question copied. In Claude, start a new chat and paste it.');
@@ -630,7 +645,35 @@ $('fAuthor').addEventListener('change',autoSort);
 $('fTitle').addEventListener('change',()=>{if($('fAuthor').value.trim())autoSort();});
 $('fGenre').addEventListener('change',()=>{const g=canon($('fGenre').value,[...new Set(books().map(b=>b.genre))]);$('fGenre').value=g;
   $('slist').innerHTML=[...new Set(books().filter(b=>!g||b.genre===g).map(b=>b.sub))].map(x=>`<option value="${esc(x)}">`).join('');});
-let saving=false;
+function guessGenre(sj){
+  if(!sj)return null;const bs=books();const G=[...new Set(bs.map(b=>b.genre))];
+  const subsOf=g=>{const m=new Map();for(const b of bs)if(b.genre===g)m.set(b.sub,(m.get(b.sub)||0)+1);return [...m.entries()].sort((a,b)=>b[1]-a[1]).map(x=>x[0]);};
+  const has=re=>re.test(sj);
+  const R=[[/science fiction|space opera|dystopia/,'Fantasy','Science Fiction'],[/fantasy|magic|fairies|dragons/,'Fantasy',has(/romance/)?'Romantasy':has(/young adult|juvenile/)?'YA Fantasy':''],
+    [/apologetics/,'Faith','Apologetics'],[/bible|theology|scripture/,'Faith','Bible & Theology'],[/church history/,'Faith','Church History'],[/christian|spiritual life|prayer|god|religion/,'Faith','Christian Living'],
+    [/thriller|mystery|suspense|detective|crime/,'Fiction','Thrillers & Mystery'],[/classic/,'Fiction','Classics'],[/fiction|novel/,'Fiction','Literary Fiction'],
+    [/invest|personal finance|stocks|wealth/,'Finance','Investing'],[/selling|sales|negotiation/,'Sales',''],[/business|management|leadership|entrepreneur/,'Business','Ideas & Leadership'],
+    [/autobiograph|memoir/,'Autobiography',''],[/biograph/,'Biography',''],[/psycholog/,'Psychology',''],[/self-help|habits|success|motivation/,'Self-Help',''],[/history/,'History',''],[/poetry/,'Poetry','']];
+  for(const [re,g,sb] of R){if(!re.test(sj))continue;const gg=G.find(x=>x.toLowerCase()===g.toLowerCase());if(!gg)continue;const ss=subsOf(gg);const sub=ss.find(x=>x.toLowerCase()===sb.toLowerCase())||ss[0]||gg;return {genre:gg,sub};}
+  return null;}
+let saving=false,qaCover='',qaRes=[],qaFrom=false;
+$('qaForm').addEventListener('submit',async e=>{e.preventDefault();const v=$('qaIn').value.trim();if(!v)return;$('qaIn').blur();
+  const digits=v.replace(/[-\s]/g,'');const isbn=/^(\d{9}[\dXx]|\d{13})$/.test(digits);
+  $('qaOut').innerHTML='<p class="sub" style="margin-top:8px">Searching…</p>';
+  try{const u='https://openlibrary.org/search.json?'+new URLSearchParams({q:isbn?'isbn:'+digits:v,limit:'6',fields:'title,author_name,cover_i,first_publish_year,subject'});
+    const res=await fetch(u);if(!res.ok)throw 0;const d=await res.json();
+    qaRes=(d.docs||[]).map(x=>({t:x.title,a:(x.author_name||[]).slice(0,2).join(', '),y:x.first_publish_year||'',sj:(x.subject||[]).slice(0,40).join(' | ').toLowerCase(),c:x.cover_i?`https://covers.openlibrary.org/b/id/${x.cover_i}-M.jpg`:''}));
+    const have=new Set(books().map(b=>b.title.toLowerCase()));
+    $('qaOut').innerHTML=`<div class="qahd"><span>${qaRes.length?'Tap Add to add it as unread':'No matches found'}</span><button type="button" class="btn ghost sm" data-qa="x">Close</button></div>`+qaRes.map((x,i)=>`<div class="qar">${x.c?`<img src="${esc(x.c)}" alt="" loading="lazy">`:'<span class="ph"></span>'}<div><b>${esc(x.t)}</b><span>${esc(x.a)}${x.y?' · '+x.y:''}</span></div>${have.has(x.t.toLowerCase())?'<span class="tag">On your list</span>':`<button type="button" class="btn sm" data-qa="${i}">Add</button>`}</div>`).join('')+`<p class="sub" style="margin-top:8px"><button type="button" class="btn ghost sm" data-qa="m">Add by hand instead</button></p>`;
+  }catch(err){qaRes=[];$('qaOut').innerHTML=`<div class="qahd"><span>Couldn't search right now.</span><button type="button" class="btn ghost sm" data-qa="x">Close</button></div><p class="sub"><button type="button" class="btn ghost sm" data-qa="m">Add by hand</button></p>`;}
+});
+$('qaOut').addEventListener('click',e=>{const b=e.target.closest('[data-qa]');if(!b)return;const v=b.dataset.qa;
+  if(v==='x'){$('qaOut').innerHTML='';$('qaIn').value='';return;}
+  openDlg(null);qaFrom=true;
+  if(v==='m'){$('fTitle').value=$('qaIn').value.trim();qaCover='';}
+  else{const x=qaRes[+v];$('fTitle').value=x.t;$('fAuthor').value=x.a;qaCover=x.c;
+    const known=x.a&&books().find(b=>b.author.toLowerCase()===x.a.toLowerCase());const gg=!known&&guessGenre(x.sj);if(gg){$('fGenre').value=gg.genre;$('fSub').value=gg.sub;$('fHint').textContent='Genre filled in from the book listing. You can change it.';}
+    if(x.c)$('dCover').innerHTML=`<div class="cv"><img src="${esc(x.c)}" alt=""></div>`;autoSort();}});
 $('dform').addEventListener('submit',async e=>{
   e.preventDefault();
   const title=$('fTitle').value.trim();if(!title){$('fTitle').focus();return;}
@@ -643,8 +686,9 @@ $('dform').addEventListener('submit',async e=>{
   const srn=canon($('fSeries').value,[...new Set(bs.filter(b=>b.sr).map(b=>b.sr[0]))]);const no=parseInt($('fNo').value,10);
   p.sr=srn?[srn,no>0?no:(bs.filter(b=>b.sr&&b.sr[0]===srn&&b.k!==editing).reduce((m,b)=>Math.max(m,b.sr[1]||0),0)+1)]:null;
   const k=editing||key(title,p.author);
-  if(editing)save(k,p);else save(k,{...p,custom:true,added:Date.now()});
+  if(editing)save(k,p);else save(k,{...p,custom:true,added:Date.now(),...(qaCover?{cover:qaCover}:{})});
   $('dlg').close();
+  if(!editing&&qaFrom){qaFrom=false;qaCover='';$('qaOut').innerHTML='';$('qaIn').value='';toast(`Added “${title}” to ${genre} · ${sub}`);return;}
   if(!editing){
     if(view!=='library')setView('library');
     reveal(k,`Added “${title}” to ${genre} · ${sub}`);
@@ -726,6 +770,21 @@ $('bkLoad').addEventListener('click',()=>$('bkFile').click());
 $('bkFile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   try{const d=JSON.parse(await f.text());if(!d||d.app!=='my-library'||typeof d.over!=='object')throw 0;over=d.over;localStorage.setItem('mylib-over',JSON.stringify(over));render();$('bkState').textContent='Backup restored.';}
   catch(err){$('bkState').textContent='That file is not a My Library backup.';}});
+let shT=0;const shCfg=()=>{try{return JSON.parse(localStorage.getItem('mylib-sheet')||'{}');}catch(e){return {};}};
+function shShow(){const c=shCfg();$('shUrl').value=c.url||'';$('shKey').value=c.key||'';$('shState').textContent=c.url?(c.last?'Last sent to your sheet '+new Date(c.last).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+'.':'Not synced yet.'):'Not set up.';}
+function schedSync(){clearTimeout(shT);if(shCfg().url)shT=setTimeout(syncSheet,2500);}
+async function syncSheet(){const c=shCfg();if(!c.url||!c.key)return;
+  const rows=books().map(b=>({read:b.status==='read',title:b.title,author:b.author,genre:b.genre}));
+  $('shState').textContent='Sending to your sheet…';
+  try{await fetch(c.url,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({token:c.key,rows})});
+    c.last=Date.now();localStorage.setItem('mylib-sheet',JSON.stringify(c));shShow();}
+  catch(e){$('shState').textContent='Couldn\'t reach your sheet. It will try again after your next change.';}}
+$('shSave').addEventListener('click',()=>{const url=$('shUrl').value.trim(),key=$('shKey').value.trim();
+  if(!/^https:\/\/script\.google\.com\//.test(url)){$('shState').textContent='That doesn\'t look like an Apps Script web app link.';return;}
+  if(!key){$('shState').textContent='Add the key from the script too.';return;}
+  localStorage.setItem('mylib-sheet',JSON.stringify({url,key}));syncSheet();});
+$('shNow').addEventListener('click',()=>{if(!shCfg().url){$('shState').textContent='Save the link and key first.';return;}syncSheet();});
+shShow();
 addEventListener('claude:export',e=>e.detail.setRows('#libList',books().map(b=>({Title:b.title,Author:b.author,Genre:b.genre,'Sub-genre':b.sub,Status:LABEL[b.status]}))));
 
 (async()=>{
