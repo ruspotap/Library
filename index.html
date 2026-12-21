@@ -233,7 +233,11 @@ header{position:sticky;top:0;z-index:11;background:var(--bg)}
     <div class="strip" id="picks"></div>
     <h2 class="hrow">Unread Books<button type="button" class="fbtn" id="nfBtn" aria-label="Show genres and sorting" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3.5h18M4 8h16l-6 7v5.5l-4 2V15z"/></svg></button></h2>
     <div class="dock"><div class="chips gen" id="ngenres"></div>
-    <div class="ctl"><div class="chips seg" id="ngroupBy"></div></div></div>
+    <div class="ctl">
+      <div class="chips seg" id="ngroupBy"></div>
+      <input type="search" id="nq" placeholder="Search title or author" aria-label="Search unread books by title or author" hidden>
+      <button class="btn ghost ico" id="nsBtn" aria-label="Search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg></button>
+    </div></div>
     <div id="nextList"></div>
   </section>
 
@@ -336,7 +340,7 @@ const gs=(g,dir)=>`background:${gc(g,dir)};--ci:${gi(g)}`;
 const noArt=t=>t.replace(/^(the|a|an) /i,'');
 
 let over={},col=null;
-let view='library',groupBy='genre',genre='All',ngroupBy='genre',ngenre='All',q='';
+let view='library',groupBy='genre',genre='All',ngroupBy='genre',ngenre='All',q='',nq='';
 let editing=null,rating=0,dstatus='unread';
 
 const SMALLW=new Set(['and','of','the','a','an','in','on','for','to','&']);
@@ -373,15 +377,15 @@ function render(){
   const gl=genresOf(bs);
   $('glist').innerHTML=gl.map(g=>`<option value="${esc(g)}">`).join('');
   $('slist').innerHTML=[...new Set(bs.map(b=>b.sub))].map(s=>`<option value="${esc(s)}">`).join('');
-  $('nfBtn').classList.toggle('on',ngenre!=='All'||ngroupBy!=='genre');
-  $('fBtn').classList.toggle('on',view==='library'?(genre!=='All'||groupBy!=='genre'||!!q):view==='next'?(ngenre!=='All'||ngroupBy!=='genre'):false);
+  $('nfBtn').classList.toggle('on',ngenre!=='All'||ngroupBy!=='genre'||!!nq);
+  $('fBtn').classList.toggle('on',view==='library'?(genre!=='All'||groupBy!=='genre'||!!q):view==='next'?(ngenre!=='All'||ngroupBy!=='genre'||!!nq):false);
   if(view==='library')renderLib(bs);
   if(view==='next')renderNext(bs);
   if(view==='stats')renderStats(bs,gl);
   if(view==='goal')renderGoal(bs);
   if(view==='ideas')renderIdeas(bs);
 }
-function genreChips(bs,cur){return ['All',...genresOf(bs)].map(g=>`<button type="button" data-g="${esc(g)}" aria-pressed="${g===cur}"${g==='All'?' class="all"':` style="--c:${gc(g)};--ci:${gi(g)}"`}>${esc(g)}</button>`).join('');}
+function genreChips(bs,cur){return ['All',...genresOf(bs).slice().sort((a,b)=>a.localeCompare(b))].map(g=>`<button type="button" data-g="${esc(g)}" aria-pressed="${g===cur}"${g==='All'?' class="all"':` style="--c:${gc(g)};--ci:${gi(g)}"`}>${esc(g)}</button>`).join('');}
 function gbChips(cur){return [['genre','Genre'],['author','Author'],['series','Series'],['title','A to Z']].map(([v,l])=>`<button type="button" data-gb="${v}" aria-pressed="${v===cur}">${l}</button>`).join('');}
 function grouped(rows,gb,showGenre,sc){
   const ord=sc?((a,b)=>sc(b)-sc(a)):((a,b)=>a.author.localeCompare(b.author)||(a.sr?.[1]||0)-(b.sr?.[1]||0)||a.title.localeCompare(b.title));
@@ -438,7 +442,7 @@ function renderNext(bs){
   $('picks').innerHTML=up.map((b,i)=>card(b.title,b.author,b.genre,b.k,`${i+1}${i===0?' · next up':''}`,'',b.k)).join('')||'<p class="empty">Nothing pinned yet. Tap any unread book below and choose “Pin to Up Next”.</p>';
     $('ngroupBy').innerHTML=gbChips(ngroupBy);
   $('ngenres').innerHTML=genreChips(un,ngenre);$('ngenres').classList.toggle('picked',ngenre!=='All');
-  $('nextList').innerHTML=grouped(un.filter(b=>ngenre==='All'||b.genre===ngenre),ngroupBy,false,ngroupBy==='genre'?sc:null);
+  $('nextList').innerHTML=grouped(un.filter(b=>(ngenre==='All'||b.genre===ngenre)&&(!nq||(b.title+' '+b.author).toLowerCase().includes(nq.trim().toLowerCase()))),ngroupBy,false,ngroupBy==='genre'?sc:null);
 }
 
 const GY=2027;
@@ -562,6 +566,9 @@ $('q').addEventListener('input',e=>{q=e.target.value;render();});
 const SICON=$('sBtn').innerHTML,XICON='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 $('sBtn').addEventListener('click',()=>{const open=$('q').hidden;$('q').hidden=!open;$('groupBy').hidden=open;$('sBtn').innerHTML=open?XICON:SICON;$('sBtn').setAttribute('aria-label',open?'Close search':'Search');
   if(open)$('q').focus();else{$('q').value='';q='';render();}});
+$('nq').addEventListener('input',e=>{nq=e.target.value;render();});
+$('nsBtn').addEventListener('click',()=>{const open=$('nq').hidden;$('nq').hidden=!open;$('ngroupBy').hidden=open;$('nsBtn').innerHTML=open?XICON:SICON;$('nsBtn').setAttribute('aria-label',open?'Close search':'Search');
+  if(open)$('nq').focus();else{$('nq').value='';nq='';render();}});
 $('pkKind').addEventListener('change',()=>{$('pkVal').value='';render();});
 document.querySelector('main').addEventListener('click',e=>{
   const a=e.target.closest('[data-add]');if(a){const [src,i]=a.dataset.add.split(':');const p=src==='ai'?aiPicks[+i]:DATA.seeds[+src.slice(1)]?.picks[+i];
@@ -688,7 +695,8 @@ $('dform').addEventListener('submit',async e=>{
   const k=editing||key(title,p.author);
   if(editing)save(k,p);else save(k,{...p,custom:true,added:Date.now(),...(qaCover?{cover:qaCover}:{})});
   $('dlg').close();
-  if(!editing&&qaFrom){qaFrom=false;qaCover='';$('qaOut').innerHTML='';$('qaIn').value='';toast(`Added “${title}” to ${genre} · ${sub}`);return;}
+  if(!editing&&qaFrom){qaFrom=false;qaCover='';$('qaOut').innerHTML='';$('qaIn').value='';revealNext(k,`Added “${title}” to ${genre} · ${sub}`);return;}
+  if(!editing&&view==='next'&&dstatus!=='read'){revealNext(k,`Added “${title}” to ${genre} · ${sub}`);return;}
   if(!editing){
     if(view!=='library')setView('library');
     reveal(k,`Added “${title}” to ${genre} · ${sub}`);
@@ -707,6 +715,15 @@ function goTo(el){
 }
 $('v-stats').addEventListener('click',e=>{const el=e.target.closest('[data-v][data-gb]');if(el)goTo(el);});
 $('v-stats').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){const el=e.target.closest('[data-v][data-gb]');if(el){e.preventDefault();goTo(el);}}});
+function revealNext(k,msg){
+  const b=books().find(x=>x.k===k);
+  if(!b||b.status==='read'){if(view!=='library')setView('library');reveal(k,msg);return;}
+  ngenre='All';nq='';$('nq').value='';if(!$('nq').hidden)$('nsBtn').click();
+  if(view!=='next')setView('next');else render();
+  const el=document.querySelector(`#nextList [data-open="${CSS.escape(k)}"]`)||document.querySelector(`#v-next [data-open="${CSS.escape(k)}"]`);
+  if(el){el.scrollIntoView({block:'center'});el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),2200);}
+  toast(msg);
+}
 function reveal(k,msg){
   q='';$('q').value='';if(!$('q').hidden)$('sBtn').click();
   genreAll();render();
