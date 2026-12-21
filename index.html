@@ -369,8 +369,18 @@ function row(b){
 }
 const listOf=x=>`<ul class="list">${x.map(row).join('')}</ul>`;
 
+function olCover(x){return x.cover_i?`https://covers.openlibrary.org/b/id/${x.cover_i}-M.jpg`:x.cover_edition_key?`https://covers.openlibrary.org/b/olid/${x.cover_edition_key}-M.jpg?default=false`:x.isbn?.[0]?`https://covers.openlibrary.org/b/isbn/${x.isbn[0]}-M.jpg?default=false`:'';}
+document.addEventListener('error',e=>{const t=e.target;if(t&&t.tagName==='IMG'&&t.closest('.cv'))t.remove();},true);
+const covTried=new Set();let covBusy=false;
+async function fillCovers(bs){
+  if(covBusy)return;const need=bs.filter(b=>!COV[b.k]&&!over[b.k]?.cover&&!covTried.has(b.k)&&over[b.k]?.custom).slice(0,5);if(!need.length)return;
+  covBusy=true;
+  for(const b of need){covTried.add(b.k);
+    try{const res=await fetch('https://openlibrary.org/search.json?'+new URLSearchParams({title:b.title,...(b.author?{author:b.author.split(',')[0]}:{}),limit:'3',fields:'cover_i,cover_edition_key,isbn'}));if(!res.ok)continue;
+      const d=await res.json();const x=(d.docs||[]).find(x=>x.cover_i)||(d.docs||[])[0];const c=x&&olCover(x);if(c)await save(b.k,{cover:c});}catch(e){}}
+  covBusy=false;}
 function render(){
-  const bs=books();
+  const bs=books();setTimeout(()=>fillCovers(bs),1500);
   const nRead=bs.filter(b=>b.status==='read').length,nIng=bs.filter(b=>b.status==='reading').length;
   $('count').innerHTML=`<b>${nRead}</b> of ${bs.length} read · ${bs.length?Math.round(nRead/bs.length*100):0}%`;
   $('prog').innerHTML=`<span style="width:${nRead/bs.length*100}%;background:var(--read)"></span><span style="width:${nIng/bs.length*100}%;background:var(--soft)"></span>`;
@@ -667,9 +677,9 @@ let saving=false,qaCover='',qaRes=[],qaFrom=false;
 $('qaForm').addEventListener('submit',async e=>{e.preventDefault();const v=$('qaIn').value.trim();if(!v)return;$('qaIn').blur();
   const digits=v.replace(/[-\s]/g,'');const isbn=/^(\d{9}[\dXx]|\d{13})$/.test(digits);
   $('qaOut').innerHTML='<p class="sub" style="margin-top:8px">Searching…</p>';
-  try{const u='https://openlibrary.org/search.json?'+new URLSearchParams({q:isbn?'isbn:'+digits:v,limit:'6',fields:'title,author_name,cover_i,first_publish_year,subject'});
+  try{const u='https://openlibrary.org/search.json?'+new URLSearchParams({q:isbn?'isbn:'+digits:v,limit:'6',fields:'title,author_name,cover_i,cover_edition_key,isbn,first_publish_year,subject'});
     const res=await fetch(u);if(!res.ok)throw 0;const d=await res.json();
-    qaRes=(d.docs||[]).map(x=>({t:x.title,a:(x.author_name||[]).slice(0,2).join(', '),y:x.first_publish_year||'',sj:(x.subject||[]).slice(0,40).join(' | ').toLowerCase(),c:x.cover_i?`https://covers.openlibrary.org/b/id/${x.cover_i}-M.jpg`:''}));
+    qaRes=(d.docs||[]).map(x=>({t:x.title,a:(x.author_name||[]).slice(0,2).join(', '),y:x.first_publish_year||'',sj:(x.subject||[]).slice(0,40).join(' | ').toLowerCase(),c:olCover(x)}));
     const have=new Set(books().map(b=>b.title.toLowerCase()));
     $('qaOut').innerHTML=`<div class="qahd"><span>${qaRes.length?'Tap Add to add it as unread':'No matches found'}</span><button type="button" class="btn ghost sm" data-qa="x">Close</button></div>`+qaRes.map((x,i)=>`<div class="qar">${x.c?`<img src="${esc(x.c)}" alt="" loading="lazy">`:'<span class="ph"></span>'}<div><b>${esc(x.t)}</b><span>${esc(x.a)}${x.y?' · '+x.y:''}</span></div>${have.has(x.t.toLowerCase())?'<span class="tag">On your list</span>':`<button type="button" class="btn sm" data-qa="${i}">Add</button>`}</div>`).join('')+`<p class="sub" style="margin-top:8px"><button type="button" class="btn ghost sm" data-qa="m">Add by hand instead</button></p>`;
   }catch(err){qaRes=[];$('qaOut').innerHTML=`<div class="qahd"><span>Couldn't search right now.</span><button type="button" class="btn ghost sm" data-qa="x">Close</button></div><p class="sub"><button type="button" class="btn ghost sm" data-qa="m">Add by hand</button></p>`;}
