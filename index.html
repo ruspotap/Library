@@ -402,7 +402,7 @@ function grouped(rows,gb,showGenre,sc){
   const head=(label,x,g)=>{const r=x.filter(b=>b.status==='read').length;return `<div class="gh band" data-sec="${esc(label)}" style="${g?gs(g):'background:var(--line);--ci:var(--ink)'}">${esc(label)}<span class="n">${x.length} book${x.length===1?'':'s'}</span></div>`;};
   if(!rows.length)return '<p class="empty">No books match.</p>';
   if(gb==='genre'){
-    return genresOf(rows).map(g=>{const inG=rows.filter(b=>b.genre===g);const subs=[...count(inG,b=>b.sub).entries()].sort((a,b)=>b[1]-a[1]);
+    return genresOf(rows).slice().sort((a,b)=>a.localeCompare(b)).map(g=>{const inG=rows.filter(b=>b.genre===g);const subs=[...count(inG,b=>b.sub).entries()].sort((a,b)=>a[0].localeCompare(b[0]));
       return `<section class="gsec">${head(g,inG,g)}${subs.map(([s,n])=>`<div class="ssec" data-sec="${esc(s)}">${subs.length>1?`<div class="sh band" style="${gs(g)}"><span>${esc(s)}</span><span>${n}</span></div>`:''}${listOf(inG.filter(b=>b.sub===s).sort(ord))}</div>`).join('')}</section>`;}).join('');
   }
   let groups=[];
